@@ -1,26 +1,198 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ───────────── Roomora design tokens ───────────── */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #faf8f5;
+  --surface: #ffffff;
+  --surface-2: #f6f3ee;
+  --surface-3: #efebe4;
+  --border: #ece7df;
+  --border-strong: #dcd5ca;
+  --text: #33323d;
+  --text-soft: #5b5966;
+  --muted: #8b8995;
+
+  --lavender: #e9e5f5;
+  --purple: #8177b5;
+  --purple-strong: #6a60a0;
+  --sage: #dfebe3;
+  --sage-strong: #5f8d74;
+  --peach: #f6e9df;
+  --peach-strong: #b97d55;
+  --pink: #f7e8ec;
+  --pink-strong: #b9687f;
+  --sky: #e2edf5;
+  --sky-strong: #5c88ab;
+  --butter: #f6efd8;
+  --butter-strong: #a08537;
+
+  --danger: #c25c55;
+  --danger-soft: #f8e6e4;
+
+  --accent: var(--purple);
+  --accent-strong: var(--purple-strong);
+  --accent-soft: var(--lavender);
+
+  --shadow-sm: 0 1px 2px rgb(51 50 61 / 0.04);
+  --shadow: 0 1px 2px rgb(51 50 61 / 0.04), 0 4px 16px -6px rgb(51 50 61 / 0.08);
+  --shadow-lg: 0 2px 4px rgb(51 50 61 / 0.04), 0 16px 40px -12px rgb(51 50 61 / 0.16);
+  --ring: rgb(129 119 181 / 0.35);
+  --chart-bar: #7464c4; /* validated: lightness, chroma, contrast on light surface */
+
+  color-scheme: light;
 }
+
+[data-theme="dark"] {
+  --bg: #1c1b22;
+  --surface: #24232b;
+  --surface-2: #2a2932;
+  --surface-3: #33323c;
+  --border: #35343e;
+  --border-strong: #45444f;
+  --text: #ecebf1;
+  --text-soft: #c4c2cd;
+  --muted: #9a98a5;
+
+  --lavender: #34304a;
+  --purple: #a59ce0;
+  --purple-strong: #bdb6ec;
+  --sage: #2b3a32;
+  --sage-strong: #8fc2a6;
+  --peach: #3d3129;
+  --peach-strong: #e0ab86;
+  --pink: #3d2c33;
+  --pink-strong: #e29ab0;
+  --sky: #29343f;
+  --sky-strong: #92bde0;
+  --butter: #3a3526;
+  --butter-strong: #d9be70;
+
+  --danger: #e28a83;
+  --danger-soft: #3f2a29;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.2);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 6px 18px -8px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 2px 4px rgb(0 0 0 / 0.2), 0 18px 44px -14px rgb(0 0 0 / 0.55);
+  --ring: rgb(165 156 224 / 0.4);
+  --chart-bar: #8f7ee8; /* validated on dark surface */
+
+  color-scheme: dark;
+}
+
+/* Room accent themes */
+[data-room-theme="lavender"] { --accent: var(--purple); --accent-strong: var(--purple-strong); --accent-soft: var(--lavender); }
+[data-room-theme="sage"]     { --accent: var(--sage-strong); --accent-strong: var(--sage-strong); --accent-soft: var(--sage); }
+[data-room-theme="peach"]    { --accent: var(--peach-strong); --accent-strong: var(--peach-strong); --accent-soft: var(--peach); }
+[data-room-theme="rose"]     { --accent: var(--pink-strong); --accent-strong: var(--pink-strong); --accent-soft: var(--pink); }
+[data-room-theme="sky"]      { --accent: var(--sky-strong); --accent-strong: var(--sky-strong); --accent-soft: var(--sky); }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-ink-soft: var(--text-soft);
+  --color-muted: var(--muted);
+
+  --color-lavender: var(--lavender);
+  --color-purple: var(--purple);
+  --color-purple-strong: var(--purple-strong);
+  --color-sage: var(--sage);
+  --color-sage-strong: var(--sage-strong);
+  --color-peach: var(--peach);
+  --color-peach-strong: var(--peach-strong);
+  --color-pink: var(--pink);
+  --color-pink-strong: var(--pink-strong);
+  --color-sky: var(--sky);
+  --color-sky-strong: var(--sky-strong);
+  --color-butter: var(--butter);
+  --color-butter-strong: var(--butter-strong);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-chart-bar: var(--chart-bar);
+
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+
+  --shadow-soft-sm: var(--shadow-sm);
+  --shadow-soft: var(--shadow);
+  --shadow-soft-lg: var(--shadow-lg);
+
+  --radius-card: 1.25rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: var(--lavender);
+    color: var(--text);
+  }
+  :focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: 0 0 0 3px var(--ring);
+    border-radius: 0.6rem;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+@utility scrollbar-soft {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+@keyframes rm-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rm-pop {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rm-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@utility animate-fade-in {
+  animation: rm-fade-in 220ms ease-out both;
+}
+@utility animate-pop {
+  animation: rm-pop 180ms ease-out both;
+}
+@utility animate-breathe {
+  animation: rm-breathe 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

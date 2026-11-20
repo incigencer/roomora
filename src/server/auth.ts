@@ -152,6 +152,15 @@ async function createAuth() {
                   scopes: env.newprep.scopes,
                   pkce: true,
                   requireIdTokenVerification: true,
+                  mapProfileToUser: (profile) => {
+                    const p = profile as Record<string, unknown>;
+                    const verified = p.email_verified ?? p.emailVerified;
+                    return {
+                      // Only an explicit, provider-asserted verification allows linking to an existing account.
+                      emailVerified: verified === true || verified === "true",
+                      name: String(p.name ?? p.preferred_username ?? String(p.email ?? "student").split("@")[0]).slice(0, 60),
+                    };
+                  },
                 },
               ],
             }),
