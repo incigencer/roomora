@@ -28,7 +28,10 @@ async function connect(): Promise<DbHandle> {
   // Local development without a Postgres server: embedded PGlite persisted on disk.
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
-  const dir = process.env.PGLITE_DIR ?? path.join(process.cwd(), ".data", "pglite");
+  // Kept outside the project folder: the Next.js dev watcher would otherwise see every
+  // database write as a source change and keep reloading the page.
+  const { homedir } = await import("node:os");
+  const dir = process.env.PGLITE_DIR || path.join(homedir(), ".roomora", path.basename(process.cwd()), "pglite");
   const { mkdirSync } = await import("node:fs");
   mkdirSync(path.dirname(dir), { recursive: true });
   const client = new PGlite(dir);
