@@ -4,13 +4,14 @@ import { PUBLIC_FEATURES } from "@/server/env";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string; reset?: string }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string | string[]; reset?: string }> }) {
   const sp = await searchParams;
   const f = PUBLIC_FEATURES();
+  const code = Array.isArray(sp.error) ? sp.error.at(-1) : sp.error;
   const error =
-    sp.error === "account_not_linked"
+    code === "account_not_linked"
       ? "An account with this email already exists. Sign in with your password first, then connect this sign-in method from Settings."
-      : sp.error
+      : code
         ? "That sign-in didn't work. Please try again."
         : undefined;
   return (

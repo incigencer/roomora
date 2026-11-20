@@ -17,6 +17,8 @@
     "@electric-sql/pglite": "^0.5.17",
     "better-auth": "^1.7.26",
     "clsx": "^2.1.1",
+    "cross-env": "^10.1.0",
+    "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.77.0",
     "next": "16.4.6",
@@ -27,7 +29,7 @@
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
     "tailwind-merge": "^3.7.1",
-    "zod": "^4.6.7"
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
@@ -36,13 +38,10 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "cross-env": "^10.1.0",
-    "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
-    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.1"
   },

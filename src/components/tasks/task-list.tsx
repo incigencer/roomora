@@ -116,18 +116,16 @@ export function TaskList({
   return (
     <section aria-labelledby="tasks-title" className={cn("flex min-h-0 flex-col", className)}>
       <div className="flex items-center justify-between gap-2 px-5 pt-4">
-        <h2 id="tasks-title" className="flex items-center gap-2 text-[15px] font-bold text-ink">
+        <h2 id="tasks-title" className="flex items-center gap-2 text-[15px] font-bold whitespace-nowrap text-ink">
           <ListTodo className="size-4 text-accent" /> My Tasks
         </h2>
-        <div className="flex items-center gap-2">
-          {headerExtra}
-          {tasks.length > 0 && (
-            <span className="text-xs font-semibold text-muted tabular">
-              {done.length}/{tasks.length} done
-            </span>
-          )}
-        </div>
+        {tasks.length > 0 && (
+          <span className="text-xs font-semibold whitespace-nowrap text-muted tabular">
+            {done.length}/{tasks.length} done
+          </span>
+        )}
       </div>
+      {headerExtra && <div className="-ml-2 px-5 pt-1">{headerExtra}</div>}
 
       {tasks.length > 0 && (
         <div className="mx-5 mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Task progress">

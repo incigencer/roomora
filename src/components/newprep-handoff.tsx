@@ -9,7 +9,7 @@ export function NewPrepHandoff({ next }: { next: string }) {
   const [error, setError] = useState(false);
   useEffect(() => {
     authClient.signIn
-      .social({ provider: "newprep", callbackURL: next, errorCallbackURL: "/sign-in?error=provider" })
+      .social({ provider: "newprep", callbackURL: next, errorCallbackURL: "/sign-in" })
       .then((r) => r.error && setError(true))
       .catch(() => setError(true));
   }, [next]);

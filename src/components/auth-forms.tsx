@@ -34,7 +34,7 @@ function ProviderButtons({ features, next }: { features: AuthFeatures; next: str
   if (!features.google && !features.newprep) return null;
   const go = async (provider: string) => {
     setPending(provider);
-    await authClient.signIn.social({ provider, callbackURL: next, errorCallbackURL: "/sign-in?error=provider" });
+    await authClient.signIn.social({ provider, callbackURL: next, errorCallbackURL: "/sign-in" });
   };
   return (
     <>

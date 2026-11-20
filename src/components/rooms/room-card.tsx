@@ -47,9 +47,9 @@ export function RoomCard({ room, className }: { room: RoomCardData; className?: 
       </div>
       {room.description && <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-ink-soft">{room.description}</p>}
       <div className="mt-auto flex items-center justify-between pt-4">
-        <div className="flex -space-x-1.5">
+        <div className="flex -space-x-2">
           {(room.present ?? []).slice(0, 5).map((u) => (
-            <UserAvatar key={u.id} name={u.displayName} color={u.avatarColor} image={u.image} size="xs" className="rounded-full ring-2 ring-surface" />
+            <UserAvatar key={u.id} name={u.displayName} color={u.avatarColor} image={u.image} size="sm" className="rounded-full ring-2 ring-surface" />
           ))}
         </div>
         {room.online > 0 ? (
