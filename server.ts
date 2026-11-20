@@ -7,6 +7,7 @@ import { createServer } from "node:http";
 import next from "next";
 import { getDbHandle, runMigrations } from "./src/server/db";
 import { attachRealtime } from "./src/server/realtime";
+import { validateProductionEnv } from "./src/server/env";
 
 const port = Number(process.env.PORT ?? 3000);
 // Listen on all IPv4 interfaces so platform routers (Render, Docker) can reach the server.
@@ -14,7 +15,13 @@ const host = process.env.ROOMORA_HOST || "0.0.0.0";
 const dev = process.env.NODE_ENV !== "production";
 
 async function main() {
+  if (!dev) {
+    const { appUrl } = validateProductionEnv();
+    const dbHost = new URL(process.env.DATABASE_URL!).host; // host only — never the password
+    console.log(`> Public URL: ${appUrl} · Database: ${dbHost}`);
+  }
   await runMigrations();
+  console.log("> Database migrations are up to date");
   const app = next({ dev, port, hostname: host, turbopack: dev });
   const handle = app.getRequestHandler();
   await app.prepare();

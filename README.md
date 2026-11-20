@@ -66,6 +66,7 @@ Open http://localhost:3000, create an account, and you're in.
 | `npm run dev` | Development server (Next.js + realtime) with auto-restart on server changes |
 | `npm run build` | Production build |
 | `npm start` | Production server (run `npm run build` first) |
+| `npm run secret` | Print a random value for `BETTER_AUTH_SECRET` |
 | `npm test` | Unit + integration tests (Vitest, real in-memory Postgres) |
 | `npm run test:e2e` | End-to-end browser tests (Playwright; uses installed Google Chrome) |
 | `npm run typecheck` / `npm run lint` | Type checking / linting |
@@ -79,7 +80,7 @@ See [`.env.example`](.env.example) for the full annotated list.
 | Variable | Required | Purpose |
 |---|---|---|
 | `ROOMORA_URL` | prod* | Public URL, e.g. `https://roomora.app` (*on Render, `RENDER_EXTERNAL_URL` is used automatically) |
-| `BETTER_AUTH_SECRET` | **prod** | Session signing secret (`openssl rand -base64 32`) |
+| `BETTER_AUTH_SECRET` | **prod** | Session signing secret, 32+ characters (`npm run secret`) |
 | `DATABASE_URL` | **prod** | PostgreSQL connection string (Supabase: Session pooler, port 5432) |
 | `DATABASE_SSL_CA` | no | CA certificate (PEM) to verify the database's TLS certificate |
 | `PORT` | no | Defaults to 3000 |
@@ -134,7 +135,7 @@ Browser ──HTTP──▶ server.ts ──▶ Next.js (pages, server actions, 
 ## Testing
 
 ```bash
-npm test          # 29 unit/integration tests (engine, accounting, access control, invites, DB config)
+npm test          # 35 unit/integration tests (engine, accounting, access control, invites, DB + env config)
 npm run test:e2e  # 4 browser tests incl. the mandatory two-timer acceptance flow
 ```
 

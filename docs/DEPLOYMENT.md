@@ -20,7 +20,9 @@ No secrets are stored in the repository. They are entered in the Render dashboar
 | Supabase Data API | Migration `0001_enable_rls.sql` enables Row Level Security on every table with no policies. Supabase's public API can't read or write anything, while Roomora (the table owner) is unaffected. |
 | No local user data | In production the server refuses to start without `DATABASE_URL`; the embedded dev database is never used. Nothing user-related is written to the instance's disk, which Render wipes on every deploy or spin-down. |
 | Email | Without `RESEND_API_KEY`, password reset is **disabled**: the API refuses, the "Forgot?" link is hidden, and `/forgot-password` says it's unavailable. Nothing pretends to send email. Email verification is also forced off. |
-| Memory (512 MB) | One process (`node --import tsx server.ts`, with no npm or cross-env wrappers), a V8 heap capped at 384 MB, a DB pool of 5, and a lean build (`ROOMORA_LOW_MEMORY_BUILD=1`). Measured locally while the full e2e suite ran against the production build: peak about 420 MB, idle about 230 MB. |
+| Memory (512 MB) | `npm run start` runs the server as one Node process plus npm's small parent process. Production mode is set by a preload script (`scripts/production-env.mjs`) instead of cross-env. Also: a V8 heap capped at 384 MB, a DB pool of 5, and a lean build (`ROOMORA_LOW_MEMORY_BUILD=1`). Measured locally while the full e2e suite ran against the production build: server peak about 420 MB, idle about 230 MB. |
+| Build deps | `.npmrc` sets `include=dev`, so `npm install` always installs Tailwind and TypeScript (needed by `next build`), even if `NODE_ENV=production` is set. |
+| Fail-fast config | In production the server checks at boot that the public URL is a valid `https://` address, `BETTER_AUTH_SECRET` has at least 32 characters, and `DATABASE_URL` is set. Problems are listed in the log without echoing values. On success it logs `Public URL: … · Database: <host>` (never the password). |
 | Health | `GET /api/health` returns 200 only when the database and the realtime hub are up. |
 
 ## 1. Supabase (database only)
@@ -43,8 +45,8 @@ You don't need to create any tables: Roomora creates them on first boot.
 1. At render.com, sign in with GitHub and allow access to the `incigencer/roomora` repository.
 2. **New → Blueprint** → choose `incigencer/roomora`, branch `main`. Render reads `render.yaml`:
    - service `roomora`, **Free** plan, Node (version from `.node-version`)
-   - build: `npm ci --include=dev && npm run build`
-   - start: `node --import tsx server.ts`
+   - build: `npm install && npm run build`
+   - start: `node --import ./scripts/production-env.mjs --import tsx server.ts` (`npm run start` without npm's parent process)
    - health check: `/api/health`
 3. Render asks for the values marked `sync: false`. Paste the Supabase Session pooler URI into **`DATABASE_URL`**. Everything else is pre-filled, and `BETTER_AUTH_SECRET` is generated.
    Pick the region matching Supabase if you're asked.
@@ -52,7 +54,27 @@ You don't need to create any tables: Roomora creates them on first boot.
    `> Roomora ready on http://0.0.0.0:10000 (production)`
 5. Open the service URL (`https://roomora-xxxx.onrender.com`), create your account, and share the link with your group.
 
-**Without the Blueprint** (manual Web Service): use the same build and start commands, Instance type **Free**, health check path `/api/health`, and add these environment variables: `DATABASE_URL`, `BETTER_AUTH_SECRET` (use "Generate"), `NODE_ENV=production`, `NODE_OPTIONS=--max-old-space-size=384`, `ROOMORA_LOW_MEMORY_BUILD=1`, `NEXT_TELEMETRY_DISABLED=1`, `DATABASE_POOL_MAX=5`.
+**Without the Blueprint (manual Web Service):**
+
+| Setting | Value |
+|---|---|
+| Runtime / Branch / Instance | Node / `main` / **Free** |
+| Build command | `npm install && npm run build` |
+| Start command | `npm run start` (or `node --import ./scripts/production-env.mjs --import tsx server.ts` to save about 40 MB) |
+| Health check path | `/api/health` |
+
+Environment variables:
+
+| Key | Value |
+|---|---|
+| `DATABASE_URL` | Supabase Session pooler URI (secret) |
+| `BETTER_AUTH_SECRET` | Render's **Generate** button, or the output of `npm run secret` (secret) |
+| `NODE_OPTIONS` | `--max-old-space-size=384` |
+| `ROOMORA_LOW_MEMORY_BUILD` | `1` |
+| `DATABASE_POOL_MAX` | `5` |
+| `NEXT_TELEMETRY_DISABLED` | `1` |
+
+You don't need to add `PORT` (Render sets it to 10000; adding `PORT=10000` yourself is harmless). Don't add `NODE_ENV`: the start script sets production mode. `ROOMORA_URL` is optional, because Render's `RENDER_EXTERNAL_URL` is used.
 
 ### Optional environment variables (Render → service → Environment)
 
@@ -64,6 +86,20 @@ You don't need to create any tables: Roomora creates them on first boot.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | To enable Google sign-in (redirect URI: `<app URL>/api/auth/callback/google`). |
 
 Changing environment variables triggers a redeploy.
+
+## Migrations
+
+Migrations need no manual step: every boot applies pending files from `drizzle/` and logs `Database migrations are up to date`. Already-applied migrations are recorded in `drizzle.__drizzle_migrations` and skipped, and a Postgres advisory lock serializes concurrent boots.
+
+If you prefer to create the tables **before** the first deploy, run this once from your own computer:
+
+```bash
+# .env is git-ignored; put the Session pooler URI there, never in a committed file
+echo 'DATABASE_URL=<session pooler URI>' > .env
+npm run db:migrate
+```
+
+Running it again is safe.
 
 ## 3. Verify
 

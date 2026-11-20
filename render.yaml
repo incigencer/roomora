@@ -8,9 +8,9 @@ services:
     plan: free
     branch: main
     autoDeploy: true
-    buildCommand: npm ci --include=dev && npm run build
-    # One process (no npm/cross-env wrappers) so the whole service fits in 512 MB.
-    startCommand: node --import tsx server.ts
+    buildCommand: npm install && npm run build
+    # Same as `npm run start` without the extra npm parent process (saves memory on 512 MB).
+    startCommand: node --import ./scripts/production-env.mjs --import tsx server.ts
     healthCheckPath: /api/health
     envVars:
       # Required — paste the Supabase *Session pooler* connection string in the dashboard.
@@ -19,8 +19,6 @@ services:
       # Required — Render generates a strong random value once.
       - key: BETTER_AUTH_SECRET
         generateValue: true
-      - key: NODE_ENV
-        value: production
       # Fits the 512 MB free instance: cap the V8 heap and use a lean build.
       - key: NODE_OPTIONS
         value: --max-old-space-size=384

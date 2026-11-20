@@ -9,7 +9,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build && npm prune --omit=dev
+RUN npm run build && npm prune --omit=dev --include=prod
 
 FROM node:22-alpine AS run
 WORKDIR /app
@@ -21,8 +21,9 @@ COPY --from=build --chown=roomora:roomora /app/.next ./.next
 COPY --from=build --chown=roomora:roomora /app/public ./public
 COPY --from=build --chown=roomora:roomora /app/drizzle ./drizzle
 COPY --from=build --chown=roomora:roomora /app/src ./src
+COPY --from=build --chown=roomora:roomora /app/scripts ./scripts
 COPY --from=build --chown=roomora:roomora /app/server.ts /app/next.config.ts /app/tsconfig.json ./
 USER roomora
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://localhost:3000/api/health || exit 1
-CMD ["node", "--import", "tsx", "server.ts"]
+CMD ["node", "--import", "./scripts/production-env.mjs", "--import", "tsx", "server.ts"]

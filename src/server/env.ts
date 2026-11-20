@@ -2,14 +2,47 @@
 
 const isProd = process.env.NODE_ENV === "production";
 
-function required(name: string, devFallback?: string): string {
-  const v = process.env[name];
-  if (v) return v;
-  if (!isProd && devFallback !== undefined) return devFallback;
-  throw new Error(`Missing required environment variable ${name}. See .env.example.`);
+const g = globalThis as unknown as { __roomoraEnvWarned?: boolean };
+
+/**
+ * Resolves the public base URL (scheme + host, no path or trailing slash). ROOMORA_URL wins;
+ * on Render, the platform-provided RENDER_EXTERNAL_URL is used when ROOMORA_URL is unset.
+ */
+export function resolveAppUrl(e: Record<string, string | undefined>, production: boolean): string {
+  const name = e.ROOMORA_URL ? "ROOMORA_URL" : "RENDER_EXTERNAL_URL";
+  const raw = (e.ROOMORA_URL || e.RENDER_EXTERNAL_URL || "").trim();
+  if (!raw) {
+    if (production) throw new Error("Missing ROOMORA_URL (or RENDER_EXTERNAL_URL). Set it to the public https:// address of this site.");
+    return `http://localhost:${e.PORT ?? 3000}`;
+  }
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new Error(`${name} must be a full URL such as https://roomora.onrender.com`);
+  }
+  if (u.pathname !== "/" || u.search || u.hash) throw new Error(`${name} must be just the site address (e.g. https://roomora.onrender.com) — no path.`);
+  const local = ["localhost", "127.0.0.1"].includes(u.hostname);
+  if (production && u.protocol !== "https:" && !local) throw new Error(`${name} must use https:// in production (got ${u.protocol}//${u.host}).`);
+  return u.origin;
 }
 
-const g = globalThis as unknown as { __roomoraEnvWarned?: boolean };
+/** Fails fast at boot with a clear message instead of failing on the first sign-in. */
+export function validateProductionEnv(e: Record<string, string | undefined> = process.env) {
+  const problems: string[] = [];
+  let appUrl = "";
+  try {
+    appUrl = resolveAppUrl(e, true);
+  } catch (err) {
+    problems.push((err as Error).message);
+  }
+  const secret = e.BETTER_AUTH_SECRET ?? "";
+  if (!secret) problems.push("Missing BETTER_AUTH_SECRET. Generate one with `npm run secret` (or Render's Generate button).");
+  else if (secret.length < 32) problems.push("BETTER_AUTH_SECRET is too short; use at least 32 random characters (`npm run secret`).");
+  if (!e.DATABASE_URL) problems.push("Missing DATABASE_URL (Supabase Session pooler connection string).");
+  if (problems.length) throw new Error(`Roomora can't start — fix these environment variables:\n  - ${problems.join("\n  - ")}`);
+  return { appUrl };
+}
 
 export const env = {
   isProd,
@@ -18,9 +51,7 @@ export const env = {
    * platform-provided RENDER_EXTERNAL_URL (https://<service>.onrender.com) is used otherwise.
    */
   get appUrl() {
-    const v = process.env.ROOMORA_URL || process.env.RENDER_EXTERNAL_URL;
-    if (v) return v.replace(/\/$/, "");
-    return required("ROOMORA_URL", `http://localhost:${process.env.PORT ?? 3000}`);
+    return resolveAppUrl(process.env, isProd);
   },
   get authSecret() {
     const v = process.env.BETTER_AUTH_SECRET;
