@@ -25,4 +25,4 @@ COPY --from=build --chown=roomora:roomora /app/server.ts /app/next.config.ts /ap
 USER roomora
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://localhost:3000/api/health || exit 1
-CMD ["npx", "tsx", "server.ts"]
+CMD ["node", "--import", "tsx", "server.ts"]

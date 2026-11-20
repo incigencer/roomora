@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { ForgotPasswordForm } from "@/components/auth-forms";
+import { ForgotPasswordForm, PasswordResetUnavailable } from "@/components/auth-forms";
+import { PUBLIC_FEATURES } from "@/server/env";
 
 export const metadata: Metadata = { title: "Reset password" };
 
 export default function ForgotPasswordPage() {
-  return <ForgotPasswordForm />;
+  return PUBLIC_FEATURES().passwordReset ? <ForgotPasswordForm /> : <PasswordResetUnavailable />;
 }

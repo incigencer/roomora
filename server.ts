@@ -5,15 +5,17 @@
 import "dotenv/config";
 import { createServer } from "node:http";
 import next from "next";
-import { runMigrations } from "./src/server/db";
+import { getDbHandle, runMigrations } from "./src/server/db";
 import { attachRealtime } from "./src/server/realtime";
 
 const port = Number(process.env.PORT ?? 3000);
+// Listen on all IPv4 interfaces so platform routers (Render, Docker) can reach the server.
+const host = process.env.ROOMORA_HOST || "0.0.0.0";
 const dev = process.env.NODE_ENV !== "production";
 
 async function main() {
   await runMigrations();
-  const app = next({ dev, port, turbopack: dev });
+  const app = next({ dev, port, hostname: host, turbopack: dev });
   const handle = app.getRequestHandler();
   await app.prepare();
 
@@ -22,15 +24,17 @@ async function main() {
     if (req.url?.startsWith("/realtime")) return;
     void handle(req, res);
   });
-  await attachRealtime(server);
+  const { hub } = await attachRealtime(server);
 
-  server.listen(port, () => {
-    console.log(`> Roomora ready on http://localhost:${port} (${dev ? "development" : "production"})`);
+  server.listen(port, host, () => {
+    console.log(`> Roomora ready on http://${host}:${port} (${dev ? "development" : "production"})`);
   });
 
+  // Render sends SIGTERM on deploys and when a free instance spins down.
   const shutdown = () => {
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 3000).unref();
+    hub.stop();
+    server.close(() => void getDbHandle().then((h) => h.close()).finally(() => process.exit(0)));
+    setTimeout(() => process.exit(0), 5000).unref();
   };
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);

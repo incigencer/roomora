@@ -61,13 +61,17 @@ async function createAuth() {
       requireEmailVerification: env.requireEmailVerification,
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ user: u, url }) => {
-        await sendEmail({
-          to: u.email,
-          subject: "Reset your Roomora password",
-          text: `Hi ${u.name},\n\nUse this link to choose a new password (valid for one hour):\n${url}\n\nIf you didn't ask for this, you can ignore this email.`,
-        });
-      },
+      // Without a real email provider in production, password reset is switched off entirely
+      // (the endpoint refuses and the UI hides it) rather than pretending to send a link.
+      sendResetPassword: env.emailEnabled
+        ? async ({ user: u, url }) => {
+            await sendEmail({
+              to: u.email,
+              subject: "Reset your Roomora password",
+              text: `Hi ${u.name},\n\nUse this link to choose a new password (valid for one hour):\n${url}\n\nIf you didn't ask for this, you can ignore this email.`,
+            });
+          }
+        : undefined,
     },
     emailVerification: {
       sendOnSignUp: env.requireEmailVerification,

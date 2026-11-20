@@ -13,8 +13,14 @@ const g = globalThis as unknown as { __roomoraEnvWarned?: boolean };
 
 export const env = {
   isProd,
+  /**
+   * Public base URL. ROOMORA_URL wins (set it when you add a custom domain); on Render the
+   * platform-provided RENDER_EXTERNAL_URL (https://<service>.onrender.com) is used otherwise.
+   */
   get appUrl() {
-    return required("ROOMORA_URL", `http://localhost:${process.env.PORT ?? 3000}`).replace(/\/$/, "");
+    const v = process.env.ROOMORA_URL || process.env.RENDER_EXTERNAL_URL;
+    if (v) return v.replace(/\/$/, "");
+    return required("ROOMORA_URL", `http://localhost:${process.env.PORT ?? 3000}`);
   },
   get authSecret() {
     const v = process.env.BETTER_AUTH_SECRET;
@@ -42,12 +48,17 @@ export const env = {
           frameAncestors: process.env.NEWPREP_FRAME_ANCESTORS ?? "",
         }
       : null,
-  requireEmailVerification: process.env.ROOMORA_REQUIRE_EMAIL_VERIFICATION === "true",
-  demoMode: process.env.ROOMORA_DEMO_MODE === "true",
+  /**
+   * Whether Roomora can actually deliver email. In production that needs a real provider
+   * (RESEND_API_KEY); in development emails are printed to the console instead.
+   */
+  emailEnabled: Boolean(process.env.RESEND_API_KEY) || !isProd,
+  /** Requiring verification is only possible when email can be delivered. */
+  requireEmailVerification: process.env.ROOMORA_REQUIRE_EMAIL_VERIFICATION === "true" && (Boolean(process.env.RESEND_API_KEY) || !isProd),
 };
 
 export const PUBLIC_FEATURES = () => ({
+  passwordReset: env.emailEnabled,
   google: Boolean(env.google),
   newprep: Boolean(env.newprep),
-  demoMode: env.demoMode,
 });

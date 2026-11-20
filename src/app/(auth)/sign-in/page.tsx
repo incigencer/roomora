@@ -17,7 +17,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <>
       {sp.reset && <p className="mb-4 rounded-xl bg-sage px-3 py-2 text-[13px] font-medium text-sage-strong">Password updated — sign in with your new password.</p>}
-      <SignInForm features={{ google: f.google, newprep: f.newprep }} next={sp.next} initialError={error} />
+      <SignInForm features={{ google: f.google, newprep: f.newprep, passwordReset: f.passwordReset }} next={sp.next} initialError={error} />
     </>
   );
 }

@@ -10,6 +10,8 @@ import { Spinner } from "@/components/ui/states";
 export interface AuthFeatures {
   google: boolean;
   newprep: boolean;
+  /** False when no email provider is configured: reset links can't be delivered. */
+  passwordReset?: boolean;
 }
 
 /** Only same-site relative paths are accepted as post-login destinations. */
@@ -93,9 +95,11 @@ export function SignInForm({ features, next: rawNext, initialError }: { features
         <div>
           <div className="flex items-baseline justify-between">
             <Label htmlFor="password">Password</Label>
-            <Link href="/forgot-password" className="text-xs font-semibold text-accent-strong hover:underline">
-              Forgot?
-            </Link>
+            {features.passwordReset !== false && (
+              <Link href="/forgot-password" className="text-xs font-semibold text-accent-strong hover:underline">
+                Forgot?
+              </Link>
+            )}
           </div>
           <Input id="password" name="password" type="password" autoComplete="current-password" required minLength={8} />
         </div>
@@ -185,6 +189,20 @@ export function SignUpForm({ features, next: rawNext, requireVerification }: { f
         </Link>
       </p>
     </>
+  );
+}
+
+export function PasswordResetUnavailable() {
+  return (
+    <div className="text-center">
+      <h1 className="text-xl font-bold text-ink">Password reset isn&apos;t available yet</h1>
+      <p className="mt-2 text-sm text-muted">
+        This Roomora deployment can&apos;t send email yet, so reset links can&apos;t be delivered. If you&apos;re locked out, ask the person who runs this Roomora to help.
+      </p>
+      <Link href="/sign-in" className="mt-6 inline-block text-sm font-semibold text-accent-strong hover:underline">
+        Back to sign in
+      </Link>
+    </div>
   );
 }
 

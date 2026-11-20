@@ -78,11 +78,12 @@ See [`.env.example`](.env.example) for the full annotated list.
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `ROOMORA_URL` | **prod** | Public URL, e.g. `https://roomora.app` |
+| `ROOMORA_URL` | prod* | Public URL, e.g. `https://roomora.app` (*on Render, `RENDER_EXTERNAL_URL` is used automatically) |
 | `BETTER_AUTH_SECRET` | **prod** | Session signing secret (`openssl rand -base64 32`) |
-| `DATABASE_URL` | **prod** | PostgreSQL connection string |
+| `DATABASE_URL` | **prod** | PostgreSQL connection string (Supabase: Session pooler, port 5432) |
+| `DATABASE_SSL_CA` | no | CA certificate (PEM) to verify the database's TLS certificate |
 | `PORT` | no | Defaults to 3000 |
-| `RESEND_API_KEY`, `EMAIL_FROM` | recommended | Sends password-reset/verification emails |
+| `RESEND_API_KEY`, `EMAIL_FROM` | recommended | Sends password-reset/verification emails; without it, reset is disabled in production |
 | `ROOMORA_REQUIRE_EMAIL_VERIFICATION` | no | `true` to require verified email before sign-in |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Enables "Continue with Google" |
 | `NEWPREP_OIDC_*`, `NEWPREP_FRAME_ANCESTORS` | no | NewPrep federation. See the [integration guide](docs/NEWPREP_INTEGRATION.md) |
@@ -133,7 +134,7 @@ Browser ──HTTP──▶ server.ts ──▶ Next.js (pages, server actions, 
 ## Testing
 
 ```bash
-npm test          # 24 unit/integration tests (engine, accounting, access control, invites)
+npm test          # 29 unit/integration tests (engine, accounting, access control, invites, DB config)
 npm run test:e2e  # 4 browser tests incl. the mandatory two-timer acceptance flow
 ```
 
@@ -145,16 +146,15 @@ The end-to-end suite runs the brief's flows against a fresh database with two re
 
 ## Deployment
 
-Roomora runs as **one long-lived Node process**: Next.js plus WebSockets on one port. It needs a host that supports persistent WebSocket connections:
+**Production setup: Render Free + Supabase Free (Postgres only).** The step-by-step guide is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**, and `render.yaml` is a ready Blueprint.
 
-- **Render / Railway / Fly.io / a VM:** build with `npm ci && npm run build` and start with `npm start`. A `Dockerfile` is included (`docker build -t roomora . && docker run -p 3000:3000 --env-file .env roomora`).
-- **Database:** any managed PostgreSQL (Neon, Supabase Postgres, RDS, Railway). Migrations apply automatically on boot.
-- Health check: `GET /api/health`.
-- **Vercel is not suitable as-is.** Serverless functions can't hold the Socket.IO connections. If you host on Vercel, the realtime hub has to move to a separate service.
+Roomora runs as **one long-lived Node process**: Next.js plus WebSockets on one port, listening on `0.0.0.0:$PORT`. Any host with persistent WebSockets works (Render, Railway, Fly.io, a VM, or the included `Dockerfile`). **Vercel is not suitable as-is**, because serverless functions can't hold Socket.IO connections.
 
-**Scaling note:** the hub keeps presence and timer scheduling in memory, so run **one instance**. That comfortably serves many rooms. Running several instances would need a Socket.IO Redis adapter and a distributed lock for timer commands. The code is structured for that (per-timer mutex, versioned state, idempotent commands), but it isn't implemented yet.
+- Migrations apply automatically and idempotently on boot, under an advisory lock.
+- Production refuses to start without `DATABASE_URL`, so no user data ever goes to local files.
+- Without an email provider, password reset is disabled and hidden rather than faked.
 
-Production checklist: set `ROOMORA_URL` (https), `BETTER_AUTH_SECRET`, `DATABASE_URL` and `RESEND_API_KEY`. Auth rate limiting turns on automatically in production. Cookies are `Secure` on https, and pages send `frame-ancestors 'none'` unless embedding is configured.
+**Scaling note:** the hub keeps presence and timer scheduling in memory, so run **one instance**. Running several would need a Socket.IO Redis adapter and a distributed lock for timer commands. The code is structured for that (per-timer mutex, versioned state, idempotent commands), but it isn't implemented yet.
 
 ## NewPrep integration
 
@@ -170,4 +170,5 @@ Roomora works fully on its own. NewPrep users will be able to enter through a st
 - **No friends system.** The brief made it optional, and rooms + invites cover studying with friends.
 - **One instance only** (see the scaling note).
 - **Google sign-in, Resend email and the Docker image are implemented but weren't exercised in this environment.** They need real credentials or Docker.
+- **The production path was tested against a local Postgres-protocol server, not Supabase itself:** node-postgres, migrations, RLS, and the full e2e suite against the production build.
 - **No uploaded avatar images.** Avatars are initials on a chosen pastel color, or the Google profile photo.
