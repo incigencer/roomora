@@ -27,12 +27,20 @@ export interface PresenceEntry extends PublicUser {
   tasks: { id: string; title: string; done: boolean }[] | null;
 }
 
+/** Preview of the message a reply answers. `body` is null once the original was deleted. */
+export interface ChatReplyRef {
+  id: string;
+  body: string | null;
+  author: { id: string; displayName: string };
+}
+
 export interface ChatMessageDTO {
   id: string;
   roomId: string;
   body: string;
   createdAt: number;
   author: PublicUser;
+  replyTo: ChatReplyRef | null;
 }
 
 export interface RoomSnapshot {
@@ -55,7 +63,7 @@ export interface ClientToServerEvents {
   "group:command": (p: { roomId: string; command: TimerCommand }, ack: Ack<TimerSnapshot>) => void;
   "personal:get": (ack: Ack<TimerSnapshot>) => void;
   "personal:command": (p: { command: TimerCommand }, ack: Ack<TimerSnapshot>) => void;
-  "chat:send": (p: { roomId: string; body: string }, ack: Ack<ChatMessageDTO>) => void;
+  "chat:send": (p: { roomId: string; body: string; replyToId?: string | null }, ack: Ack<ChatMessageDTO>) => void;
   "chat:delete": (p: { roomId: string; messageId: string }, ack: Ack) => void;
 }
 
@@ -71,6 +79,10 @@ export interface ServerToClientEvents {
   "room:role": (p: { roomId: string; role: RoomRole; canControlTimer: boolean; canModerate: boolean; mutedUntil: number | null }) => void;
   "blocks:update": (p: { blockedUserIds: string[] }) => void;
   "phase:completed": (p: { scope: "group" | "personal"; roomId?: string; phase: TimerState["phase"] }) => void;
+  /** Friends, requests, invitations or notifications changed for this user: refetch. */
+  "social:changed": () => void;
 }
 
 export const CHAT_MAX_LENGTH = 500;
+/** Characters of the original message shown in a reply preview. */
+export const REPLY_PREVIEW_LENGTH = 140;

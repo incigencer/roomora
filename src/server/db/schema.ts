@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   index,
   integer,
@@ -330,6 +331,8 @@ export const chatMessages = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     body: text("body").notNull(),
+    /** One-level reply: the message this one answers (same room). Kept if the original is deleted. */
+    replyToId: text("reply_to_id").references((): AnyPgColumn => chatMessages.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     deletedBy: text("deleted_by").references(() => user.id, { onDelete: "set null" }),
@@ -387,6 +390,81 @@ export const moderationActions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("moderation_actions_room_idx").on(t.roomId, t.createdAt)],
+);
+
+/* ────────────────────────────── Friends, direct invitations & notifications ────────────────────────────── */
+
+export type FriendshipStatus = "pending" | "accepted";
+
+/**
+ * One row per pair of users: a pending request from `requesterId` to `addresseeId`, or an
+ * accepted (mutual) friendship. `pairKey` is both ids sorted and joined, so a pair can only
+ * ever have one row whichever side asked first. Declining, cancelling and removing delete it.
+ */
+export const friendships = pgTable(
+  "friendships",
+  {
+    id: id(),
+    requesterId: text("requester_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    addresseeId: text("addressee_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    pairKey: text("pair_key").notNull().unique(),
+    status: text("status").$type<FriendshipStatus>().notNull().default("pending"),
+    createdAt: createdAt(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  },
+  (t) => [index("friendships_requester_idx").on(t.requesterId), index("friendships_addressee_idx").on(t.addresseeId)],
+);
+
+export type RoomInvitationStatus = "pending" | "accepted" | "declined" | "revoked";
+
+/** An in-app invitation for one specific user to join a room (link invites live in room_invites). */
+export const roomInvitations = pgTable(
+  "room_invitations",
+  {
+    id: id(),
+    roomId: text("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    inviterId: text("inviter_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    inviteeId: text("invitee_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    status: text("status").$type<RoomInvitationStatus>().notNull().default("pending"),
+    createdAt: createdAt(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("room_invitations_invitee_idx").on(t.inviteeId, t.status),
+    // At most one open invitation per person per room.
+    uniqueIndex("room_invitations_pending_uq").on(t.roomId, t.inviteeId).where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+export type NotificationType = "friend_request" | "friend_accepted" | "room_invite";
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    type: text("type").$type<NotificationType>().notNull(),
+    actorId: text("actor_id").references(() => user.id, { onDelete: "cascade" }),
+    /** A cancelled/declined request deletes its friendship row, and with it the notification. */
+    friendshipId: text("friendship_id").references(() => friendships.id, { onDelete: "cascade" }),
+    invitationId: text("invitation_id").references(() => roomInvitations.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notifications_user_time_idx").on(t.userId, t.createdAt)],
 );
 
 /* ────────────────────────────── Relations ────────────────────────────── */

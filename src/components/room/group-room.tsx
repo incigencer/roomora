@@ -236,10 +236,12 @@ export function GroupRoom({ viewer, room, tasks, notes, prefs }: GroupRoomProps)
       {live.connection === "joining" && !live.timer ? (
         <LoadingState label="Joining room…" className="flex-1" />
       ) : (
+        // On desktop the room fills the viewport exactly. lg:flex-none matters: in this flex column
+        // flex-1 would override the fixed height and let the grid (and its chat) grow with content.
         <main
           className={cn(
             "mx-auto grid w-full max-w-[1600px] flex-1 gap-4 p-3 sm:p-5",
-            focus ? "max-w-4xl grid-cols-1 content-start pt-6" : "lg:h-[calc(100dvh-4rem)] lg:grid-cols-[300px_minmax(0,1fr)_350px]",
+            focus ? "max-w-4xl grid-cols-1 content-start pt-6" : "lg:h-[calc(100dvh-4rem)] lg:flex-none lg:grid-cols-[300px_minmax(0,1fr)_350px] lg:grid-rows-[minmax(0,1fr)]",
           )}
         >
           {!focus && (
@@ -267,7 +269,9 @@ export function GroupRoom({ viewer, room, tasks, notes, prefs }: GroupRoomProps)
               <Panel className={cn("scrollbar-soft max-h-[38%] min-h-0 shrink-0 overflow-y-auto lg:block", tab === "people" ? "block max-h-none" : "hidden")}>
                 {presence.length === 0 ? <EmptyState title="Just you for now" className="py-6" /> : <ParticipantList roomId={room.id} viewerId={viewer.id} viewerRole={me?.role ?? null} presence={presence} />}
               </Panel>
-              <Panel className={cn("min-h-[420px] flex-1 flex-col overflow-hidden lg:flex lg:min-h-0", tab === "chat" ? "flex" : "hidden")}>
+              {/* Fixed height on small screens (viewport minus top bar, tabs and padding) so a long chat
+                  scrolls inside the panel instead of stretching the page. */}
+              <Panel className={cn("h-[calc(100dvh-9rem)] min-h-80 flex-col overflow-hidden lg:flex lg:h-auto lg:min-h-0 lg:flex-1", tab === "chat" ? "flex" : "hidden")}>
                 <div className="hidden lg:block">
                   <SideTabs
                     tabs={[

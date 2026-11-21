@@ -1,5 +1,5 @@
 import type { Server, Socket } from "socket.io";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Database } from "../db";
 import {
   chatMessages,
@@ -31,7 +31,9 @@ import {
 } from "@/lib/timer/engine";
 import {
   CHAT_MAX_LENGTH,
+  REPLY_PREVIEW_LENGTH,
   type ChatMessageDTO,
+  type ChatReplyRef,
   type ClientToServerEvents,
   type PresenceEntry,
   type PresenceStatus,
@@ -138,7 +140,12 @@ export class RealtimeHub {
     );
     socket.on("personal:get", (ack) => void handle(() => this.getPersonal(user.id))(undefined, ack));
     socket.on("personal:command", handle((p: { command: TimerCommand }) => this.personalCommand(user.id, p?.command)));
-    socket.on("chat:send", handle((p: { roomId: string; body: string }) => this.sendChat(socket, String(p?.roomId ?? ""), p?.body)));
+    socket.on(
+      "chat:send",
+      handle((p: { roomId: string; body: string; replyToId?: string | null }) =>
+        this.sendChat(socket, String(p?.roomId ?? ""), p?.body, typeof p?.replyToId === "string" ? p.replyToId.slice(0, 64) : null),
+      ),
+    );
     socket.on(
       "chat:delete",
       handle(async (p: { roomId: string; messageId: string }) => {
@@ -462,10 +469,26 @@ export class RealtimeHub {
       .where(and(eq(chatMessages.roomId, roomId), isNull(chatMessages.deletedAt)))
       .orderBy(desc(chatMessages.createdAt))
       .limit(CHAT_HISTORY);
-    return rows.reverse().map(({ m, p, image }) => toMessageDTO(m, p, image));
+    const refs = await this.replyRefs(roomId, rows.map(({ m }) => m.replyToId).filter((x): x is string => !!x));
+    return rows.reverse().map(({ m, p, image }) => toMessageDTO(m, p, image, m.replyToId ? (refs.get(m.replyToId) ?? null) : null));
   }
 
-  private async sendChat(socket: IOSocket, roomId: string, rawBody: unknown): Promise<ChatMessageDTO> {
+  /** Previews of the originals that replies point to (same room only). Deleted originals keep a null body. */
+  private async replyRefs(roomId: string, ids: string[]): Promise<Map<string, ChatReplyRef>> {
+    const out = new Map<string, ChatReplyRef>();
+    if (ids.length === 0) return out;
+    const rows = await this.db
+      .select({ id: chatMessages.id, body: chatMessages.body, deletedAt: chatMessages.deletedAt, userId: chatMessages.userId, name: profiles.displayName })
+      .from(chatMessages)
+      .innerJoin(profiles, eq(profiles.userId, chatMessages.userId))
+      .where(and(eq(chatMessages.roomId, roomId), inArray(chatMessages.id, [...new Set(ids)])));
+    for (const r of rows) {
+      out.set(r.id, { id: r.id, body: r.deletedAt ? null : r.body.slice(0, REPLY_PREVIEW_LENGTH), author: { id: r.userId, displayName: r.name } });
+    }
+    return out;
+  }
+
+  private async sendChat(socket: IOSocket, roomId: string, rawBody: unknown, replyToId: string | null): Promise<ChatMessageDTO> {
     const user = socket.data.user;
     if (!socket.rooms.has(`room:${roomId}`)) throw new HubError("Join the room to chat.");
     const body = typeof rawBody === "string" ? rawBody.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() : "";
@@ -481,17 +504,23 @@ export class RealtimeHub {
     if (!this.chatLimiter.hit(user.id, now) || !this.chatBurstLimiter.hit(user.id, now)) {
       throw new HubError("You're sending messages too quickly. Take a breath and try again.");
     }
+    let replyTo: ChatReplyRef | null = null;
+    if (replyToId) {
+      replyTo = (await this.replyRefs(roomId, [replyToId])).get(replyToId) ?? null;
+      if (!replyTo || replyTo.body === null) throw new HubError("The message you're replying to is no longer available.");
+    }
     const last = this.lastMessage.get(`${user.id}:${roomId}`);
     if (last && last.body === body && now - last.at < 30_000) throw new HubError("You just sent that message.");
     this.lastMessage.set(`${user.id}:${roomId}`, { body, at: now });
 
-    const [m] = await this.db.insert(chatMessages).values({ roomId, userId: user.id, body }).returning();
+    const [m] = await this.db.insert(chatMessages).values({ roomId, userId: user.id, body, replyToId: replyTo?.id ?? null }).returning();
     const dto: ChatMessageDTO = {
       id: m.id,
       roomId,
       body: m.body,
       createdAt: m.createdAt.getTime(),
       author: { id: user.id, displayName: user.displayName, username: user.username, avatarColor: user.avatarColor, image: user.image },
+      replyTo,
     };
     this.io.to(`room:${roomId}`).emit("chat:message", dto);
     return dto;
@@ -559,6 +588,11 @@ export class RealtimeHub {
     await this.broadcastPresence(userId);
   }
 
+  /** Tells each user's open tabs that friends, invitations or notifications changed. */
+  onSocialChanged(userIds: string[]) {
+    for (const uid of new Set(userIds)) this.io.to(`user:${uid}`).emit("social:changed");
+  }
+
   async onBlocksChanged(userId: string) {
     this.io.to(`user:${userId}`).emit("blocks:update", { blockedUserIds: await this.blockedIds(userId) });
   }
@@ -614,13 +648,20 @@ function validateCommand(command: TimerCommand | undefined): TimerCommand {
   return { type: command.type } as TimerCommand;
 }
 
-function toMessageDTO(m: typeof chatMessages.$inferSelect, p: typeof profiles.$inferSelect, image: string | null = null): ChatMessageDTO {
+function toMessageDTO(
+  m: typeof chatMessages.$inferSelect,
+  p: typeof profiles.$inferSelect,
+  image: string | null,
+  replyTo: ChatReplyRef | null,
+): ChatMessageDTO {
   return {
     id: m.id,
     roomId: m.roomId,
     body: m.body,
     createdAt: m.createdAt.getTime(),
     author: { id: p.userId, displayName: p.displayName, username: p.username, avatarColor: p.avatarColor, image },
+    // A reply whose original is outside this room or gone entirely still shows as "unavailable".
+    replyTo: m.replyToId ? (replyTo ?? { id: m.replyToId, body: null, author: { id: "", displayName: "" } }) : null,
   };
 }
 

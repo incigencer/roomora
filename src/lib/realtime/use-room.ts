@@ -97,7 +97,13 @@ export function useRoom(roomId: string, opts: { onPhaseCompleted?: (phase: strin
     };
     const onDeleted = (p: { roomId: string; messageId: string }) => {
       if (p.roomId !== roomId) return;
-      setState((s) => ({ ...s, messages: s.messages.filter((m) => m.id !== p.messageId) }));
+      setState((s) => ({
+        ...s,
+        // Replies to the deleted message keep their place but lose the quoted text.
+        messages: s.messages
+          .filter((m) => m.id !== p.messageId)
+          .map((m) => (m.replyTo?.id === p.messageId ? { ...m, replyTo: { ...m.replyTo, body: null } } : m)),
+      }));
     };
     const onRemoved = (p: { roomId: string; reason: "kicked" | "banned" | "deleted" }) => {
       if (p.roomId !== roomId) return;
@@ -156,7 +162,8 @@ export function useRoom(roomId: string, opts: { onPhaseCompleted?: (phase: strin
   );
 
   const sendMessage = useCallback(
-    (body: string) => emitWithAck<ChatMessageDTO>(socket, (s, ack) => s.emit("chat:send", { roomId, body }, ack)),
+    (body: string, replyToId?: string | null) =>
+      emitWithAck<ChatMessageDTO>(socket, (s, ack) => s.emit("chat:send", { roomId, body, replyToId: replyToId ?? null }, ack)),
     [socket, roomId],
   );
 
