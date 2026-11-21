@@ -61,3 +61,19 @@ export async function sendChat(page: Page, body: string) {
 export function pageDoesNotScroll(page: Page) {
   return page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 2);
 }
+
+/** The viewer's own username, as shown on the Friends page. */
+export async function usernameOf(page: Page) {
+  await page.goto("/friends");
+  const text = await page.getByText(/Your username is @/).textContent();
+  return text!.match(/@([a-z0-9_]+)/)![1];
+}
+
+/** Searches for `username` on the Add friends tab and returns the result row. */
+export async function findPerson(page: Page, username: string) {
+  await page.goto("/friends?tab=add");
+  await page.getByLabel("Search by username").fill(username);
+  const row = page.getByRole("list", { name: "Search results" }).getByRole("listitem").filter({ hasText: `@${username}` });
+  await expect(row).toBeVisible();
+  return row;
+}

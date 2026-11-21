@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Compass, DoorOpen, LayoutDashboard, LogOut, Settings, Wifi, WifiOff } from "lucide-react";
+import { Compass, DoorOpen, LayoutDashboard, LogOut, Settings, Users, Wifi, WifiOff } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Logo } from "@/components/logo";
 import { UserAvatar } from "@/components/user-avatar";
@@ -24,6 +24,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/room", label: "My Room", icon: DoorOpen },
   { href: "/rooms", label: "Explore", icon: Compass },
+  { href: "/friends", label: "Friends", icon: Users },
 ];
 
 export function AppProviders({ children }: { children: React.ReactNode }) {

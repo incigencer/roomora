@@ -8,6 +8,7 @@ import { actionViewer } from "@/server/session";
 import { getHub } from "@/server/realtime";
 import * as Tasks from "@/server/tasks";
 import * as Rooms from "@/server/rooms";
+import * as Social from "@/server/social";
 import { canModerate, getMembership } from "@/server/rooms";
 import { isValidTimeZone } from "@/lib/stats/intervals";
 import { AVATAR_COLORS } from "@/lib/avatar";
@@ -206,7 +207,10 @@ export async function kickMemberAction(roomId: string, userId: string, ban: bool
     const v = await actionViewer();
     const { db } = await requireModerator(str(roomId, 64), v.id, str(userId, 64));
     await db.delete(roomMembers).where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
-    if (ban) await db.insert(roomBans).values({ roomId, userId, bannedBy: v.id }).onConflictDoNothing();
+    if (ban) {
+      await db.insert(roomBans).values({ roomId, userId, bannedBy: v.id }).onConflictDoNothing();
+      await Social.revokeInvitationsFor(db, roomId, userId);
+    }
     await db.insert(moderationActions).values({ roomId, actorId: v.id, targetUserId: userId, action: ban ? "ban" : "kick" });
     await getHub()?.removeFromRoom(roomId, userId, ban ? "banned" : "kicked");
     return undefined;
@@ -272,11 +276,81 @@ export async function blockUserAction(userId: string, blocked: boolean) {
     const db = await getDb();
     const target = str(userId, 64);
     if (target === v.id) throw new Error("You can't block yourself.");
-    if (blocked) await db.insert(userBlocks).values({ blockerId: v.id, blockedId: target }).onConflictDoNothing();
-    else await db.delete(userBlocks).where(and(eq(userBlocks.blockerId, v.id), eq(userBlocks.blockedId, target)));
+    if (blocked) {
+      await db.insert(userBlocks).values({ blockerId: v.id, blockedId: target }).onConflictDoNothing();
+      // Blocking someone also ends any friendship or pending request between you.
+      if (await Social.severFriendship(db, v.id, target)) getHub()?.onSocialChanged([v.id, target]);
+    } else await db.delete(userBlocks).where(and(eq(userBlocks.blockerId, v.id), eq(userBlocks.blockedId, target)));
     await getHub()?.onBlocksChanged(v.id);
     return undefined;
   });
+}
+
+/* ─────────────── Friends, direct invitations & notifications ─────────────── */
+
+/** Runs a social mutation, then pings the affected users' open tabs over the socket. */
+async function social<T>(fn: (viewerId: string, db: Awaited<ReturnType<typeof getDb>>) => Promise<Social.SocialResult<T>>) {
+  return run(async () => {
+    const v = await actionViewer();
+    const res = await fn(v.id, await getDb());
+    getHub()?.onSocialChanged(res.notify);
+    return res.data;
+  });
+}
+
+export async function searchUsersAction(query: string) {
+  return run(async () => Social.searchUsers(await getDb(), (await actionViewer()).id, str(query, 40)));
+}
+
+export async function listFriendsAction() {
+  return run(async () => Social.listFriendsAndRequests(await getDb(), (await actionViewer()).id));
+}
+
+export async function sendFriendRequestAction(userId: string) {
+  return social((me, db) => Social.sendFriendRequest(db, me, str(userId, 64)));
+}
+
+export async function respondFriendRequestAction(friendshipId: string, accept: boolean) {
+  return social((me, db) => (accept ? Social.acceptFriendRequest(db, me, str(friendshipId, 64)) : Social.removeFriendship(db, me, str(friendshipId, 64), "decline")));
+}
+
+export async function cancelFriendRequestAction(friendshipId: string) {
+  return social((me, db) => Social.removeFriendship(db, me, str(friendshipId, 64), "cancel"));
+}
+
+export async function removeFriendAction(friendshipId: string) {
+  return social((me, db) => Social.removeFriendship(db, me, str(friendshipId, 64), "remove"));
+}
+
+export async function listNotificationsAction() {
+  return run(async () => Social.listNotifications(await getDb(), (await actionViewer()).id));
+}
+
+export async function markNotificationsReadAction(ids?: string[]) {
+  return social(async (me, db) => {
+    await Social.markNotificationsRead(db, me, Array.isArray(ids) ? ids.slice(0, 100).map((i) => str(i, 64)) : undefined);
+    return { data: undefined, notify: [me] };
+  });
+}
+
+export async function listInvitableFriendsAction(roomId: string) {
+  return run(async () => Social.listInvitableFriends(await getDb(), str(roomId, 64), (await actionViewer()).id));
+}
+
+export async function inviteFriendsAction(roomId: string, userIds: string[]) {
+  return social((me, db) => Social.inviteFriends(db, str(roomId, 64), me, Array.isArray(userIds) ? userIds.map((u) => str(u, 64)) : []));
+}
+
+export async function revokeRoomInvitationAction(invitationId: string) {
+  return social((me, db) => Social.revokeRoomInvitation(db, me, str(invitationId, 64)));
+}
+
+export async function respondRoomInvitationAction(invitationId: string, accept: boolean) {
+  const res = await social<{ roomId: string } | undefined>((me, db) =>
+    accept ? Social.acceptRoomInvitation(db, me, str(invitationId, 64)) : Social.declineRoomInvitation(db, me, str(invitationId, 64)),
+  );
+  if (res.ok) revalidatePath("/dashboard");
+  return res;
 }
 
 /* ─────────────── Profile & preferences ─────────────── */
