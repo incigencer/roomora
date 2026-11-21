@@ -155,6 +155,8 @@ The end-to-end suite runs the brief's flows against a fresh database with two re
 
 **Production setup: Render Free + Supabase Free (Postgres only).** The step-by-step guide is in **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**, and `render.yaml` is a ready Blueprint.
 
+**Cloudflare Workers Paid:** see [Cloudflare deployment](docs/CLOUDFLARE.md) for the Worker and container setup.
+
 Roomora runs as **one long-lived Node process**: Next.js plus WebSockets on one port, listening on `0.0.0.0:$PORT`. Any host with persistent WebSockets works (Render, Railway, Fly.io, a VM, or the included `Dockerfile`). **Vercel is not suitable as-is**, because serverless functions can't hold Socket.IO connections.
 
 - Migrations apply automatically and idempotently on boot, under an advisory lock.

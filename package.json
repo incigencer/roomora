@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
-    "secret": "node scripts/generate-secret.mjs"
+    "secret": "node scripts/generate-secret.mjs",
+    "deploy:cloudflare": "wrangler deploy"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.17",
@@ -32,6 +33,7 @@
     "tsx": "^4.23.15"
   },
   "devDependencies": {
+    "@cloudflare/containers": "0.3.7",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24.19.2",
@@ -43,7 +45,8 @@
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.1",
+    "wrangler": "4.166.0"
   },
   "engines": {
     "node": ">=20.9"
