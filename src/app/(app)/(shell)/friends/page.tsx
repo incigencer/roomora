@@ -19,7 +19,8 @@ export default async function FriendsPage({ searchParams }: { searchParams: Prom
           Study with people you know. Your username is <span className="font-semibold text-ink">@{v.username}</span> — share it so friends can find you.
         </p>
       </div>
-      <FriendsView key={initialTab} initial={lists} initialTab={initialTab} />
+      {/* Remount only when the URL asks for a tab, not when a refresh changes the default. */}
+      <FriendsView key={tab ?? ""} initial={lists} initialTab={initialTab} />
     </div>
   );
 }

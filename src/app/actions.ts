@@ -333,6 +333,15 @@ export async function markNotificationsReadAction(ids?: string[]) {
   });
 }
 
+export async function listIncomingInvitationsAction() {
+  return run(async () => {
+    const v = await actionViewer();
+    const db = await getDb();
+    const [invitations, lists] = await Promise.all([Social.listIncomingInvitations(db, v.id), Social.listFriendsAndRequests(db, v.id)]);
+    return { invitations, friendRequests: lists.incoming.length };
+  });
+}
+
 export async function listInvitableFriendsAction(roomId: string) {
   return run(async () => Social.listInvitableFriends(await getDb(), str(roomId, 64), (await actionViewer()).id));
 }

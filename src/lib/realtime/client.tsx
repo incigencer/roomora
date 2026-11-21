@@ -141,7 +141,8 @@ export function usePersonalTimer(initial: TimerSnapshot | null) {
 
 /**
  * Calls `onChange` whenever the server says this user's friends, invitations or notifications
- * changed (and after a reconnect, in case a ping was missed while offline).
+ * changed, and on every (re)connect — a ping sent while the socket was still connecting or
+ * offline would otherwise be missed.
  */
 export function useSocialChanges(onChange: () => void) {
   const { socket } = useRealtime();
@@ -153,10 +154,10 @@ export function useSocialChanges(onChange: () => void) {
     if (!socket) return;
     const fire = () => ref.current();
     socket.on("social:changed", fire);
-    socket.io.on("reconnect", fire);
+    socket.on("connect", fire);
     return () => {
       socket.off("social:changed", fire);
-      socket.io.off("reconnect", fire);
+      socket.off("connect", fire);
     };
   }, [socket]);
 }

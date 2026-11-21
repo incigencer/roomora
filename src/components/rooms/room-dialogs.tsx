@@ -9,6 +9,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { FieldError, FieldHint, Input, Label, Select, Switch, Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/states";
 import { TimerConfigEditor } from "@/components/timer/timer-settings";
+import { FriendPicker } from "@/components/friends/friend-picker";
 import { ROOM_THEMES, SUBJECTS } from "@/lib/rooms";
 import { TIMER_PRESETS, type TimerConfig } from "@/lib/timer/engine";
 import { cn } from "@/lib/utils";
@@ -135,9 +136,14 @@ export function CreateRoomDialog({ trigger }: { trigger: React.ReactElement<{ on
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState<RoomFormValue>(EMPTY);
   const [timer, setTimer] = useState<TimerConfig>({ ...TIMER_PRESETS.deep.config, autoStartFocus: true });
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [created, setCreated] = useState<{ id: string; inviteToken: string | null } | null>(null);
+  const [sentCount, setSentCount] = useState(0);
+
+  // The share dialog in the room picks up the one-time invite link from the URL fragment.
+  const openRoom = (r: { id: string; inviteToken: string | null }) => router.push(`/r/${r.id}${r.inviteToken ? `#invite=${r.inviteToken}` : "#share"}`);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -146,13 +152,14 @@ export function CreateRoomDialog({ trigger }: { trigger: React.ReactElement<{ on
       setError(null);
       return setStep(2);
     }
+    if (step === 3) return created && openRoom(created);
     setPending(true);
     const res = await createRoomAction({ ...toInput(value), timer });
-    if (!res.ok) {
-      setPending(false);
-      return setError(res.error);
-    }
-    router.push(`/r/${res.data.id}${res.data.inviteToken ? `#invite=${res.data.inviteToken}` : "#share"}`);
+    setPending(false);
+    if (!res.ok) return setError(res.error);
+    // The room exists now; inviting friends is an optional extra step.
+    setCreated(res.data);
+    setStep(3);
   }
 
   return (
@@ -163,6 +170,8 @@ export function CreateRoomDialog({ trigger }: { trigger: React.ReactElement<{ on
       <Dialog
         open={open}
         onOpenChange={(o) => {
+          // Closing after the room was created still takes the owner into it.
+          if (!o && created) return openRoom(created);
           setOpen(o);
           if (!o) {
             setStep(1);
@@ -173,23 +182,41 @@ export function CreateRoomDialog({ trigger }: { trigger: React.ReactElement<{ on
       >
         <DialogContent
           wide
-          title={step === 1 ? "Create a group room" : "Set the group timer"}
-          description={step === 1 ? "A shared space to study alongside friends or classmates." : "Everyone in the room sees this timer. You can change it any time."}
+          title={step === 1 ? "Create a group room" : step === 2 ? "Set the group timer" : "Invite friends"}
+          description={
+            step === 1
+              ? "A shared space to study alongside friends or classmates."
+              : step === 2
+                ? "Everyone in the room sees this timer. You can change it any time."
+                : "Optional — they'll get an invitation in Roomora and can join with one click. You can also share a link from the room."
+          }
         >
           <form onSubmit={submit}>
-            {step === 1 ? <RoomFields value={value} onChange={setValue} /> : <TimerConfigEditor value={timer} onChange={setTimer} idPrefix="create" />}
+            {step === 1 ? (
+              <RoomFields value={value} onChange={setValue} />
+            ) : step === 2 ? (
+              <TimerConfigEditor value={timer} onChange={setTimer} idPrefix="create" />
+            ) : (
+              created && <FriendPicker roomId={created.id} onSent={(n) => setSentCount((c) => c + n)} />
+            )}
             <FieldError>{error}</FieldError>
             <div className="mt-6 flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted">Step {step} of 2</span>
+              <span className="text-xs font-medium text-muted">Step {step} of 3</span>
               <div className="flex gap-2">
                 {step === 2 && (
                   <Button variant="ghost" onClick={() => setStep(1)}>
                     Back
                   </Button>
                 )}
-                <Button type="submit" disabled={pending}>
-                  {pending && <Spinner />} {step === 1 ? "Continue" : "Create room"}
-                </Button>
+                {step === 3 && sentCount === 0 ? (
+                  <Button type="submit" variant="secondary">
+                    Skip for now
+                  </Button>
+                ) : (
+                  <Button type="submit" disabled={pending}>
+                    {pending && <Spinner />} {step === 1 ? "Continue" : step === 2 ? "Create room" : "Open room"}
+                  </Button>
+                )}
               </div>
             </div>
           </form>

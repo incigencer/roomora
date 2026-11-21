@@ -5,15 +5,22 @@ let counter = 0;
 export async function newUser(browser: Browser, name: string) {
   const context = await browser.newContext();
   const page = await context.newPage();
-  const email = `${name.toLowerCase().replace(/\W/g, "")}.${Date.now()}.${counter++}@example.com`;
-  await page.goto("/sign-up");
-  await page.waitForLoadState("networkidle"); // first dev compile can re-render the form
-  await page.fill("#name", name);
-  await page.fill("#email", email);
-  await page.fill("#password", "studyhard123");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL(/\/dashboard/);
-  return { context, page, email };
+  // The first request after a code change can make the dev server reload the page mid-submit;
+  // one retry (with a fresh email, in case the first attempt did go through) absorbs that.
+  for (let attempt = 0; ; attempt++) {
+    const email = `${name.toLowerCase().replace(/\W/g, "")}.${Date.now()}.${counter++}@example.com`;
+    try {
+      await page.goto("/sign-up");
+      await page.fill("#name", name);
+      await page.fill("#email", email);
+      await page.fill("#password", "studyhard123");
+      await page.getByRole("button", { name: "Create account" }).click({ timeout: 30_000 });
+      await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
+      return { context, page, email };
+    } catch (e) {
+      if (attempt >= 1) throw e;
+    }
+  }
 }
 
 /** Parses "MM:SS" or "H:MM:SS" into seconds. */
@@ -76,4 +83,27 @@ export async function findPerson(page: Page, username: string) {
   const row = page.getByRole("list", { name: "Search results" }).getByRole("listitem").filter({ hasText: `@${username}` });
   await expect(row).toBeVisible();
   return row;
+}
+
+/** Signs an existing account in from a brand-new browser context (e.g. after being offline). */
+export async function signIn(browser: Browser, email: string) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/sign-in");
+  await page.fill("#email", email);
+  await page.fill("#password", "studyhard123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL(/\/dashboard/);
+  return { context, page, email };
+}
+
+/** Makes two users friends through the UI (a sends, b accepts). */
+export async function befriend(a: Page, b: Page, bDisplayName: string, aDisplayName: string) {
+  const bName = await usernameOf(b);
+  const row = await findPerson(a, bName);
+  await row.getByRole("button", { name: `Add ${bDisplayName} as a friend` }).click();
+  await expect(row.getByRole("button", { name: `Cancel friend request to ${bDisplayName}` })).toBeVisible();
+  await b.goto("/friends?tab=requests");
+  await b.getByRole("button", { name: `Accept friend request from ${aDisplayName}` }).click();
+  await expect(b.getByRole("tab", { name: /My friends · \d/ })).toBeVisible();
 }

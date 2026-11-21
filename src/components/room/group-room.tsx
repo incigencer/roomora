@@ -180,8 +180,8 @@ export function GroupRoom({ viewer, room, tasks, notes, prefs }: GroupRoomProps)
           </span>
         }
       >
-        <Button variant="secondary" size="sm" onClick={() => setInviteOpen(true)}>
-          <UserPlus /> <span className="hidden sm:inline">Invite</span>
+        <Button variant="secondary" size="sm" onClick={() => setInviteOpen(true)} aria-label="Invite friends">
+          <UserPlus /> <span className="hidden sm:inline">Invite friends</span>
         </Button>
         <FocusToggle focus={focus} onChange={setFocus} />
         <Menu>

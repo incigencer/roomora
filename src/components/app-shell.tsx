@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Compass, DoorOpen, LayoutDashboard, LogOut, Settings, Users, Wifi, WifiOff } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Logo } from "@/components/logo";
+import { NotificationsBell } from "@/components/notifications-bell";
 import { UserAvatar } from "@/components/user-avatar";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { ToastProvider } from "@/components/ui/toast";
@@ -112,6 +113,7 @@ export function TopNav({ viewer, children }: { viewer: ShellViewer; children?: R
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
           {children}
           <ConnectionBadge />
+          <NotificationsBell />
           <ProfileMenu viewer={viewer} />
         </div>
       </div>

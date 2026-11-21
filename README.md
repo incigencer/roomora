@@ -17,8 +17,10 @@ Roomora is a cozy virtual study room platform. You can study at your own private
 | **Group rooms** (`/r/:id`) | Create with a name, description, subject, visibility (public / unlisted / private), optional participant cap, theme, default group timer, and whether members may control the timer. |
 | **Two independent timers** | A server-authoritative **Group Timer** that every participant sees in sync, plus each user's own **Personal Timer**. Both support Pomodoro, countdown and stopwatch, with presets (25/5, 50/10, 90 min) and custom durations, breaks and cycles. |
 | **Tasks** | Create, rename, complete, delete, reorder (drag or menu), optional subject, progress bar, clear completed. Tasks belong to the user and follow them across rooms. Sharing options: *Only me* (default), *Progress*, or *Tasks & progress*. |
-| **Realtime** | Group chat (history, Enter to send, unread badge, auto-scroll, rate limits), presence (focusing / on break / idle / away), live personal-timer status and shared task progress. |
-| **Invitations** | Public room links; secure, revocable invite links for private/unlisted rooms, with expiry and use limits. Only a SHA-256 hash of each token is stored. |
+| **Realtime** | Group chat (history, Enter to send, unread badge, auto-scroll only when you're at the bottom, one-level replies, emoji picker, rate limits), presence (focusing / on break / idle / away), live personal-timer status and shared task progress. |
+| **Invitations** | Public room links; secure, revocable invite links for private/unlisted rooms, with expiry and use limits. Only a SHA-256 hash of each token is stored. Direct in-app invitations to friends (right after creating a room, or from the room's Invite dialog): recipient-specific, expire after 7 days, can be declined or withdrawn. |
+| **Friends** (`/friends`) | Find people by username (emails are never shown), send / accept / decline / cancel requests, remove friends, minimal profiles at `/u/<username>`. Blocking someone ends the friendship and hides you from each other. |
+| **Notifications** | Bell in the top bar for friend requests, accepted requests and room invitations, with an unread count, actions and "mark as read". Stored in Postgres (so they wait for offline users) and pushed live over the existing socket. |
 | **Safety** | Report messages, block users, delete messages, mute, remove or ban participants, promote moderators. No DMs, no video. Emails are never shown to other users. |
 | **Dashboard** | Today, this week, completed sessions, tasks done, optional streak, 7-day chart, my rooms with live presence, recent activity, quick actions. |
 | **Explore** | Public room directory with search, subject filters and live "studying now" counts. Empty states only, no fake activity. |
@@ -120,7 +122,8 @@ Browser ──HTTP──▶ server.ts ──▶ Next.js (pages, server actions, 
 |---|---|
 | Accounts & identity | `user`, `session`, `account` (one row per sign-in method; external identities such as Google or NewPrep are `providerId` + stable subject, unique per provider), `verification` |
 | User-owned | `profiles`, `user_preferences`, `personal_timers`, `tasks`, `notes`, `focus_segments`, `study_sessions`, `user_blocks` |
-| Room-owned | `rooms`, `room_members`, `room_bans`, `room_invites`, `chat_messages`, `moderation_actions` |
+| Room-owned | `rooms`, `room_members`, `room_bans`, `room_invites`, `room_invitations` (direct, per-person), `chat_messages` (`reply_to_id` for replies), `moderation_actions` |
+| Social | `friendships` (one row per pair: pending request or accepted), `notifications` |
 | Shared room state | `group_timers` |
 | Safety | `reports` |
 | Ephemeral | presence is held in memory by the hub and rebuilt on reconnect; it is never stored |
@@ -135,8 +138,8 @@ Browser ──HTTP──▶ server.ts ──▶ Next.js (pages, server actions, 
 ## Testing
 
 ```bash
-npm test          # 35 unit/integration tests (engine, accounting, access control, invites, DB + env config)
-npm run test:e2e  # 4 browser tests incl. the mandatory two-timer acceptance flow
+npm test          # 48 unit/integration tests (engine, accounting, access control, invites, friends, direct invitations, notifications, migration upgrade, DB + env config)
+npm run test:e2e  # 7 browser tests incl. the mandatory two-timer acceptance flow
 ```
 
 The end-to-end suite runs the brief's flows against a fresh database with two real browser users:
@@ -144,6 +147,9 @@ The end-to-end suite runs the brief's flows against a fresh database with two re
 - **Flow A:** personal room. Tasks, a 25-minute timer and Focus Mode survive leaving and returning.
 - **Flows B, C, D:** create a private room with a 50-minute group timer, invite a second user (who is refused without the invite), and check that both see the same countdown. User A runs a 25-minute and user B a 40-minute personal timer. The owner pauses the group timer while both personal timers keep running. User A refreshes and everything is restored. Chat delivery, shared task progress, and presence after disconnect are checked too.
 - Unauthenticated redirect and invalid invite handling.
+- **Chat:** many messages stay inside the panel (desktop and mobile), reading older messages isn't interrupted, replies sync between two users and survive refresh, a deleted original shows a placeholder, emoji go in at the caret.
+- **Friends:** request → decline, request → cancel, request → accept, profile, remove; both sides update live.
+- **Direct invitations:** invite an offline friend to a private room while creating it; they find it on their dashboard and in the bell after signing in, joining grants membership; strangers are refused; declined and withdrawn invitations grant nothing.
 
 ## Deployment
 
@@ -168,7 +174,7 @@ Roomora works fully on its own. NewPrep users will be able to enter through a st
 **Not done / limitations:**
 - **NewPrep SSO isn't live.** It needs NewPrep's OIDC issuer, client credentials and a decision on `email_verified` claims. The embedded (iframe) mode is configurable but untested against a real NewPrep page.
 - **No admin UI for reports yet.** Reports are stored in the `reports` table for review.
-- **No friends system.** The brief made it optional, and rooms + invites cover studying with friends.
+- **No direct messages, push or email notifications.** Notifications are in-app only.
 - **One instance only** (see the scaling note).
 - **Google sign-in, Resend email and the Docker image are implemented but weren't exercised in this environment.** They need real credentials or Docker.
 - **The production path was tested against a local Postgres-protocol server, not Supabase itself:** node-postgres, migrations, RLS, and the full e2e suite against the production build.

@@ -6,6 +6,7 @@ import { ArrowLeft, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoMark } from "@/components/logo";
 import { ConnectionBadge, ProfileMenu, type ShellViewer } from "@/components/app-shell";
+import { NotificationsBell } from "@/components/notifications-bell";
 import { cn } from "@/lib/utils";
 
 const FOCUS_KEY = "roomora:focus-mode";
@@ -84,6 +85,7 @@ export function RoomTopBar({
         </div>
         <ConnectionBadge />
         <div className="flex items-center gap-1.5 sm:gap-2">{children}</div>
+        <NotificationsBell />
         <ProfileMenu viewer={viewer} />
       </div>
     </header>

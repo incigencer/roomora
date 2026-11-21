@@ -50,6 +50,8 @@ test("Flows B, C & D — group room, two independent timers, realtime presence a
   await a.getByRole("button", { name: "Continue" }).click();
   await a.getByRole("button", { name: "50 / 10 Deep Work" }).click();
   await a.getByRole("button", { name: "Create room" }).click();
+  // The optional "Invite friends" step can be skipped.
+  await a.getByRole("button", { name: "Skip for now" }).click();
   await a.waitForURL(/\/r\/[0-9a-f-]{36}/);
   const roomUrl = a.url().split("#")[0];
 

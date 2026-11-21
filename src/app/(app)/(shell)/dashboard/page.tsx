@@ -5,6 +5,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/states";
 import { ActivityChart } from "@/components/dashboard/activity-chart";
+import { InvitationsCard } from "@/components/dashboard/invitations-card";
 import { RoomCard } from "@/components/rooms/room-card";
 import { CreateRoomDialog, JoinRoomDialog } from "@/components/rooms/room-dialogs";
 import { TimezoneSync } from "@/components/timezone-sync";
@@ -13,6 +14,7 @@ import { getRecentActivity, getStudyStats } from "@/server/focus";
 import { listMyRooms } from "@/server/rooms";
 import { getHub } from "@/server/realtime";
 import { requireViewer } from "@/server/session";
+import { listFriendsAndRequests, listIncomingInvitations } from "@/server/social";
 import { formatDuration, relativeTime } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -30,7 +32,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { welcome } = await searchParams;
   const db = await getDb();
   const tz = viewer.prefs.timezone;
-  const [stats, activity, myRooms] = await Promise.all([getStudyStats(db, viewer.id, tz), getRecentActivity(db, viewer.id, 6), listMyRooms(db, viewer.id)]);
+  const [stats, activity, myRooms, invitations, friendLists] = await Promise.all([
+    getStudyStats(db, viewer.id, tz),
+    getRecentActivity(db, viewer.id, 6),
+    listMyRooms(db, viewer.id),
+    listIncomingInvitations(db, viewer.id),
+    listFriendsAndRequests(db, viewer.id),
+  ]);
   const hub = getHub();
   const online = hub?.onlineCounts(myRooms.map((r) => r.room.id)) ?? {};
   const firstName = viewer.displayName.split(" ")[0];
@@ -78,6 +86,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </Link>
         </div>
       </section>
+
+      <InvitationsCard invitations={invitations} friendRequests={friendLists.incoming.length} />
 
       <section aria-label="Study overview" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((t) => (

@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Link2, Trash2, UserPlus } from "lucide-react";
+import { Check, Copy, Link2, Trash2, UserPlus, Users } from "lucide-react";
 import { createInviteAction, listInvitesAction, revokeInviteAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { FieldHint, Label, Select } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { FriendPicker } from "@/components/friends/friend-picker";
 import { relativeTime } from "@/lib/utils";
 
 function CopyField({ value }: { value: string }) {
@@ -84,11 +85,20 @@ export function InviteDialog({
         title="Invite people"
         description={
           visibility === "public"
-            ? "This room is public — anyone signed in to Roomora can join with the link."
-            : "Only people with an invitation link can join this room. Links can be revoked at any time."
+            ? "Invite friends directly, or share the link — anyone signed in to Roomora can join this public room."
+            : "Invite friends directly, or share an invitation link. Only invited people can join, and invitations can be withdrawn."
         }
       >
         <div className="space-y-5">
+          {canInvite && (
+            <section aria-label="Invite friends" className="space-y-2">
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                <Users className="size-4 text-accent" /> Invite friends
+              </p>
+              <FriendPicker roomId={roomId} compact />
+            </section>
+          )}
+
           {visibility === "public" && (
             <div>
               <Label>Room link</Label>

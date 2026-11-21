@@ -24,7 +24,9 @@ export default defineConfig({
   webServer: external
     ? undefined
     : {
-        command: "npx tsx server.ts",
+        // Starts with an empty Turbopack dev cache: a cache left over from a previous run can put
+        // the dev server into a loop of "compiled → full page reload" that breaks the tests.
+        command: `node -e "require('node:fs').rmSync('.next/dev/cache/turbopack',{recursive:true,force:true})" && npx tsx server.ts`,
         url: `http://localhost:${PORT}/api/health`,
         timeout: 180_000,
         reuseExistingServer: false,
