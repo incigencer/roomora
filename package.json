@@ -2,6 +2,11 @@
   "name": "roomora",
   "version": "0.1.0",
   "private": true,
+  "description": "Virtual study rooms with a synchronized group timer and an independent personal timer for everyone.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/incigencer/roomora.git"
+  },
   "scripts": {
     "dev": "tsx watch --clear-screen=false --ignore ./src/app --ignore ./src/components --ignore ./.next server.ts",
     "build": "next build",
