@@ -188,7 +188,8 @@ All of this is in `src/server/social.ts`.
 ## Scaling
 
 The hub keeps presence and timer alarms in memory, so Roomora is meant to run as **one instance**.
-That fits its free hosting (one 512 MB web service).
+That fits its hosting: production runs a single Cloudflare Container, and the Worker in front of it
+always routes to that one instance.
 
 Running several instances would need two additions: the Socket.IO Redis adapter, so broadcasts
 reach clients connected to other instances, and a distributed lock for timer commands in place of

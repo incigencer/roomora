@@ -16,6 +16,8 @@ where everyone follows one synchronized group timer while each person keeps a ti
 ![Socket.IO](https://img.shields.io/badge/realtime-Socket.IO-010101?logo=socketdotio&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7464C4)](LICENSE)
 
+**[▶ Try the live demo](https://roomora.alphanozcan.workers.dev)**
+
 <img src="docs/screenshots/group-room.png" alt="A group study room: shared group timer, personal timer, tasks, participants and chat" width="900" />
 
 </div>
@@ -160,8 +162,9 @@ More detail (data model, study-time accounting, security model, scaling) is in
   (PGlite). 7 Playwright end-to-end tests drive several real browser users at once, for example two
   people in a private room checking that they see the same countdown while each runs a different
   personal timer.
-- **Built for a tiny server.** The production app runs on a free 512 MB instance with an external
-  free Postgres, with no paid services.
+- **Built to run small.** The whole app (web server, realtime and timers) runs in one small
+  container next to a managed Postgres. Measured under the full end-to-end suite, it peaks at about
+  420 MB of memory.
 
 ## Tech stack
 
@@ -173,7 +176,7 @@ More detail (data model, study-time accounting, security model, scaling) is in
 | Database | PostgreSQL with Drizzle ORM and versioned SQL migrations; embedded PGlite for local development and tests |
 | Testing | Vitest (unit and integration), Playwright (end-to-end, multi-user) |
 | Tooling | ESLint, GitHub Actions CI |
-| Hosting | Render (web service) and Supabase (managed Postgres) |
+| Hosting | Cloudflare Workers and Containers (app), Supabase (managed Postgres) |
 
 ## Project structure
 
@@ -251,17 +254,24 @@ The end-to-end suite starts the app with a fresh database and drives several rea
   both sides. An invitation sent to an offline friend is waiting when they sign in. Declined or
   withdrawn invitations grant nothing.
 
-GitHub Actions runs type checking, linting and the unit tests on every push.
+GitHub Actions runs type checking, linting, the unit tests and a production build on every push.
 
 ## Deployment
 
 Roomora runs as one long-lived Node process, so it needs a host that keeps WebSocket connections
-open. Production runs on **Render** (free web service) with **Supabase** Postgres. The repository
-includes a Render Blueprint (`render.yaml`) and a `Dockerfile`. Migrations apply automatically on
-boot, and production refuses to start if required configuration is missing.
+open.
 
-Step-by-step guide: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. Roomora can also be offered
-inside a partner platform through a standard OIDC sign-in; see
+- **Production** runs the app's Docker image in a **Cloudflare Container**. A small Cloudflare
+  Worker in front of it forwards HTTP and WebSocket traffic to that single instance. Data lives in
+  **Supabase** Postgres. The Cloudflare configuration is kept on the `cloudflare-deploy` branch.
+- **Any other host with persistent WebSockets** works too: the repository includes a `Dockerfile`
+  and a Render Blueprint (`render.yaml`), with a step-by-step guide in
+  **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+
+Migrations apply automatically on boot, and production refuses to start if required configuration
+is missing.
+
+Roomora can also be offered inside a partner platform through a standard OIDC sign-in; see
 **[docs/NEWPREP_INTEGRATION.md](docs/NEWPREP_INTEGRATION.md)**.
 
 ## Roadmap
