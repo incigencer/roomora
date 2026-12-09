@@ -238,10 +238,12 @@ export function GroupRoom({ viewer, room, tasks, notes, prefs }: GroupRoomProps)
       ) : (
         // On desktop the room fills the viewport exactly. lg:flex-none matters: in this flex column
         // flex-1 would override the fixed height and let the grid (and its chat) grow with content.
+        // On small screens the single column is minmax(0,1fr) so long unbreakable content (e.g. a
+        // truncated reply quote) can't widen the page past the viewport.
         <main
           className={cn(
             "mx-auto grid w-full max-w-[1600px] flex-1 gap-4 p-3 sm:p-5",
-            focus ? "max-w-4xl grid-cols-1 content-start pt-6" : "lg:h-[calc(100dvh-4rem)] lg:flex-none lg:grid-cols-[300px_minmax(0,1fr)_350px] lg:grid-rows-[minmax(0,1fr)]",
+            focus ? "max-w-4xl grid-cols-1 content-start pt-6" : "grid-cols-[minmax(0,1fr)] lg:h-[calc(100dvh-4rem)] lg:flex-none lg:grid-cols-[300px_minmax(0,1fr)_350px] lg:grid-rows-[minmax(0,1fr)]",
           )}
         >
           {!focus && (

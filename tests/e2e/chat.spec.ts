@@ -93,11 +93,18 @@ test("Chat stays inside its panel, replies sync across users and survive refresh
   await b.reload();
   await expect(b.getByText("Original message was deleted")).toBeVisible();
 
-  // ── Mobile layout: the chat tab is height-constrained too ──
+  // A reply quoting a long message, so the mobile check below covers a long one-line quote.
+  const fifth = b.getByRole("log").locator("li", { hasText: "Message 5 from the study session" }).first();
+  await fifth.hover();
+  await fifth.getByRole("button", { name: "Reply to Cleo Chat" }).click();
+  await sendChat(b, "Long quote check");
+
+  // ── Mobile layout: the chat tab is height-constrained too, and nothing widens the page ──
   await b.setViewportSize({ width: 390, height: 844 });
   await b.getByRole("tab", { name: "Chat" }).click();
   await expect(b.getByLabel("Message", { exact: true })).toBeInViewport();
   expect(await pageDoesNotScroll(b)).toBe(true);
+  expect(await b.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await b.getByRole("log").evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 
   await owner.context.close();
