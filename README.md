@@ -14,6 +14,7 @@ where everyone follows one synchronized group timer while each person keeps a ti
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Drizzle_ORM-4169E1?logo=postgresql&logoColor=white)
 ![Socket.IO](https://img.shields.io/badge/realtime-Socket.IO-010101?logo=socketdotio&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-7464C4)](LICENSE)
 
 <img src="docs/screenshots/group-room.png" alt="A group study room: shared group timer, personal timer, tasks, participants and chat" width="900" />
 
@@ -34,6 +35,7 @@ where everyone follows one synchronized group timer while each person keeps a ti
 - [Testing](#testing)
 - [Deployment](#deployment)
 - [Roadmap](#roadmap)
+- [License](#license)
 
 ## Why Roomora
 
@@ -272,6 +274,10 @@ inside a partner platform through a standard OIDC sign-in; see
 - [ ] Horizontal scaling (Socket.IO Redis adapter and a distributed lock for timer commands)
 - [ ] Uploaded profile pictures
 - [ ] Sign-in through partner platforms (OIDC), once the partner side is ready
+
+## License
+
+Roomora is released under the [MIT License](LICENSE). © 2026 İnci Gencer.
 
 ---
 
